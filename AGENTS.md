@@ -23,6 +23,14 @@ Personal repo of local-LLM serving configs and agent harness glue. No build syst
 
 The `src/` folders are **read-only reference copies** of upstream source, not tracked code and not build inputs: `backends/llama/src` is a full llama.cpp git clone, `backends/radiance/src` an unpacked radiance tree (no `.git`). Possible future conversion to submodules; until then never edit, build in, or try to commit them.
 
+## Gotchas
+
+- **Port 1143 is forced on the CLI.** `start.sh` hardcodes `LLAMA_PORT=1143` (line 7) and passes `--port "$LLAMA_PORT"`, which overrides any `port` key in the preset ini (`m2Max_32g.ini` says `port = 4321` and is ignored).
+- **macOS preset selection is a hardcoded chip map** (via `system_profiler`): M4 Pro → `m4Pro_24g.ini`, M1 Pro → `m1Pro_32g.ini`, M2 Max → `m2Max_32g.ini`. Any other chip errors out — add a case rather than renaming presets.
+- **Launch llama serving from the repo root**: `rippie.ini` uses `./serving/models/...` paths, relative to the repo root.
+- **`generate-model-configs.py` specifics**: server `http://127.0.0.1:1143`, api key `llama`. Writes provider `riprouter` into `~/.pi/agent/models.json` and provider `llama.cpp` into `~/.config/opencode/opencode.json`, merging with existing files (other providers/keys preserved) and backing up originals to `.bak`. `generate-model-configs-SPEC.md` shows an older port 8080 — the script is the source of truth.
+- **No test/lint/typecheck exists.** Verify with `--dry-run` on the script, `python3 -m json.tool` on generated configs, and `bash -n` on shell scripts.
+
 ## Secrets & conventions
 
 - `serving/backends/radiance/compose/.env` holds `RADIANCE_API_KEY` — never commit or echo it.
