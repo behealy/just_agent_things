@@ -2,4 +2,6 @@
 .think-sessions/
 .think/
 serving/models/
-serving/backends/*/builds/
+serving/backends/*/builds
+
+.agents/pi/

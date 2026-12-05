@@ -23,9 +23,18 @@ Options (for 'start'):
 
 Examples:
   ./start.sh                          # start with default build
-  ./start.sh --build llama-b1308      # start with a specific build
+  ./start.sh --build llama-rocm-b12973  # start with a specific build
   ./start.sh list-builds              # list available builds
 EOF
+}
+
+# Per-host default backend build, used when --build is not given.
+# Add "hostname) echo build_name" cases here.
+host_default_build() {
+    case "$(hostname)" in
+        rippie) echo "llama-rocm-b12973" ;;
+        *)      echo "" ;;
+    esac
 }
 
 # Resolve which build directory to use.
@@ -53,9 +62,14 @@ resolve_build() {
             exit 1
         fi
         echo "$BUILDS_DIR/$requested_build"
-    elif [ ${#builds[@]} -eq 1 ]; then
-        echo "$BUILDS_DIR/${builds[0]}"
     else
+        # Host-specific default build, if configured and present.
+        local host_default
+        host_default="$(host_default_build)"
+        if [ -n "$host_default" ] && [ -d "$BUILDS_DIR/$host_default" ]; then
+            echo "$BUILDS_DIR/$host_default"
+            return
+        fi
         echo "$BUILDS_DIR/${builds[0]}"
     fi
 }
@@ -76,7 +90,8 @@ list_builds() {
         exit 0
     fi
 
-    local default_build="${builds[0]}"
+    local default_build
+    default_build="$(basename "$(resolve_build "")")"
 
     echo "Available backend builds in $BUILDS_DIR:"
     echo ""
@@ -171,6 +186,12 @@ linux_load() {
     echo "Using build: $(basename "$build_dir")"
     echo ""
 
+    # Official ROCm builds don't bundle ROCm runtime libs; use the system
+    # install if present (harmless for self-contained builds).
+    if [ -d /opt/rocm/lib ]; then
+        export LD_LIBRARY_PATH="/opt/rocm/lib:${LD_LIBRARY_PATH:-}"
+    fi
+
     local server="$build_dir/llama-server"
     if [ ! -x "$server" ]; then
         echo "Error: llama-server not found or not executable at $server" >&2
@@ -178,7 +199,7 @@ linux_load() {
     fi
 
     export LD_LIBRARY_PATH="$build_dir:${LD_LIBRARY_PATH:-}"
-    "$server" --host 0.0.0.0 --port "$LLAMA_PORT" --models-preset "$cfg"
+    "$server" --verbose --host 0.0.0.0 --port "$LLAMA_PORT" --models-preset "$cfg"
 }
 
 # ── Main ─────────────────────────────────────────────────────────────────
