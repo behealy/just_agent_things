@@ -9,3 +9,5 @@ serving/backends/*/builds
 
 llama.cpp
 *.log
+
+serving/backends/*/src
