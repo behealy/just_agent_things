@@ -5,3 +5,7 @@ serving/models/
 serving/backends/*/builds
 
 .agents/pi/
+
+
+llama.cpp
+*.log

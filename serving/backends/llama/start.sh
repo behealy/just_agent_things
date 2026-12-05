@@ -199,7 +199,10 @@ linux_load() {
     fi
 
     export LD_LIBRARY_PATH="$build_dir:${LD_LIBRARY_PATH:-}"
-    "$server" --verbose --host 0.0.0.0 --port "$LLAMA_PORT" --models-preset "$cfg"
+    # --models-max 1: the router default (4) lets it keep several 17-35 GB models
+    # resident on these two 32 GB cards at once, which is a guaranteed OOM. With 1
+    # the least-recently-used model is unloaded when a request names another.
+    "$server" --verbose --host 0.0.0.0 --port "$LLAMA_PORT" --models-max 1 --models-preset "$cfg"
 }
 
 # ── Main ─────────────────────────────────────────────────────────────────
