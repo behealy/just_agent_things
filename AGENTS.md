@@ -26,7 +26,7 @@ The `src/` folders are **read-only reference copies** of upstream source, not tr
 ## Gotchas
 
 - **Port 1143 is forced on the CLI.** `start.sh` hardcodes `LLAMA_PORT=1143` (line 7) and passes `--port "$LLAMA_PORT"`, which overrides any `port` key in the preset ini (`m2Max_32g.ini` says `port = 4321` and is ignored).
-- **macOS preset selection is a hardcoded chip map** (via `system_profiler`): M4 Pro → `m4Pro_24g.ini`, M1 Pro → `m1Pro_32g.ini`, M2 Max → `m2Max_32g.ini`. Any other chip errors out — add a case rather than renaming presets.
+- **macOS preset selection is a hardcoded chip map** (via `system_profiler`): M4 Pro → `m4Pro_24g.ini`, M1 Pro → `m1Pro_32g.ini`, M2 Max → `m2Max_32g.ini`. Any other chip errors out — add a case rather than renaming presets. Note `m1Pro_32g.ini` is **not committed**, so an M1 Pro machine fails with "config file not found" until someone adds it.
 - **Launch llama serving from the repo root**: `rippie.ini` uses `./serving/models/...` paths, relative to the repo root.
 - **`generate-model-configs.py` specifics**: server `http://127.0.0.1:1143`, api key `llama`. Writes provider `riprouter` into `~/.pi/agent/models.json` and provider `llama.cpp` into `~/.config/opencode/opencode.json`, merging with existing files (other providers/keys preserved) and backing up originals to `.bak`. `generate-model-configs-SPEC.md` shows an older port 8080 — the script is the source of truth.
 - **No test/lint/typecheck exists.** Verify with `--dry-run` on the script, `python3 -m json.tool` on generated configs, and `bash -n` on shell scripts.
