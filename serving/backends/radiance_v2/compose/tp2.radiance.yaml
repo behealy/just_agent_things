@@ -32,12 +32,16 @@ scheduler:
 models:
   # Qwen3.8-Flash-Next (IQR-V4 experts, int8 trunk, draft head, vision) on both cards. The
   # experts that do not fit the cards sit in a pinned host pool of 16 GiB in all, 8 GiB a rank.
+  # Static YaRN factor 2 over the model's 262144 trained positions reaches 524288 (half the
+  # 1M the family supports); validated for Flash-Next at ~500K retrieval (docs/YARN.md). The
+  # drafter gets the same factor over its own trained length. Watch startup capacity logs.
   flashnext:
     model: /models/qwen3.8-next-flash-iqr-v4.rad
     tp: 2
     tp-wire: wht6
     max-num-seqs: 8
-    max-model-len: 200000
+    rope-scaling: yarn:2
+    max-model-len: 524288
     placement: expert_tiered
     host-pool-mib: 16384
     kv-cache-dtype: i8
@@ -51,6 +55,19 @@ models:
     max-num-seqs: 32
     max-model-len: 200000
     kv-cache-dtype: i8
+  # Qwen4-35B-A3B IQ8R (data-free rotated int8), DFlash2 drafter, vision, on both cards.
+  # The same qwen4exp family as flashnext at 40 layers, 256 experts, top-8. checkpoint-slots: 0
+  # is deliberate: the auto count of linear-attention checkpoints pins ~19.8 GiB of host memory
+  # at tp 2 on this model, and KFD then keeps evicting the GPU queues and decode stalls for
+  # tens of seconds (docs/GUIDE.md, Long Context & Prefix Caching).
+  # No max-model-len: the container declares its training context and rope reaches it.
+  # No num-speculative-tokens: the bundled DFlash2 drafter states its own operating point (7).
+  qwen4-35b-a3b:
+    model: /models/qwen4-35b-a3b-iq8r-df2.rad
+    tp: 2
+    max-num-seqs: 16
+    kv-cache-dtype: i8
+    checkpoint-slots: 0
   # MiniCPM5-2B IQ8R with its DSpark drafter.
   minicpm5-2b:
     model: /models/minicpm5-2b-iq8r.rad
@@ -89,6 +106,16 @@ models:
     tp: 2
     tp-wire: wht6
     max-model-len: 20480
+  # Krea 2 Turbo IQ8R on one card: /v1/images/generations and instruction /v1/images/edits
+  # (up to 2 reference pictures, masks rejected; rebalance, ref_boost and outfill are request
+  # fields). An 8-step unguided distilled model, RGB only. Two sequences of max-model-len fit
+  # 2048x2048 (16384 latent tokens). The edits conditioning store stays resident on the card,
+  # ~0.94 GiB at 1 ref / 8 lanes, so keep max-num-seqs modest if it must share the card.
+  krea-2-turbo:
+    model: /models/krea-2-turbo-iq8r.rad
+    tp: 1
+    max-model-len: 20480
+    image-gen-max-refs: 2
   # MiniMax-H3, int8 DiT, on both cards: video with its soundtrack, /v1/videos.
   minimax-h3:
     model: /models/minimax-h3-i8.rad
